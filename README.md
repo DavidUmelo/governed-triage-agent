@@ -6,7 +6,7 @@ The central design choice is that the language model can **request** actions, bu
 
 ## What happens during a run?
 
-1. You provide a ticket ID, such as `TCK-1001`.
+1. You provide a ticket ID, such as TCK-1001.
 2. The model receives the ticket-triage task and a fixed set of available tools: read the assigned ticket, search runbooks, and post a comment.
 3. The policy layer validates each requested tool and its arguments. It requires the ticket to be read first, prevents actions against a different ticket, and can restrict which tools are enabled.
 4. Allowed requests are sent to the local ticket API. The agent returns the result to the model and continues until it finishes or reaches a configured limit.
