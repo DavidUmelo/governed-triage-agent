@@ -1,0 +1,42 @@
+[
+  {
+    "id": "RB-10",
+    "title": "Auth: session and token refresh failures",
+    "keywords": ["auth", "login", "session", "token", "refresh", "locked"],
+    "steps": [
+      "Check auth service error rate and p99 latency for the affected window.",
+      "Verify the token signing key matches across all auth instances.",
+      "If failures started after a deploy, compare config between old and new versions.",
+      "Escalate to the identity on-call if the error rate stays above 2% for 15 minutes."
+    ]
+  },
+  {
+    "id": "RB-22",
+    "title": "Slow reports and exports",
+    "keywords": ["report", "export", "slow", "timeout", "performance"],
+    "steps": [
+      "Check the reporting database for long-running queries and missing indexes.",
+      "Compare the export size with last month. Large growth often explains slowness.",
+      "Move the export to the async job queue if it exceeds the request timeout."
+    ]
+  },
+  {
+    "id": "RB-31",
+    "title": "Service-to-service connection timeouts",
+    "keywords": ["connect", "connection", "timeout", "network", "staging", "billing"],
+    "steps": [
+      "Confirm DNS resolves the target service from the calling environment.",
+      "Check network policy and security group rules between the two environments.",
+      "Check the target service health endpoint and recent deploys."
+    ]
+  },
+  {
+    "id": "RB-40",
+    "title": "Handling tickets with missing information",
+    "keywords": ["broken", "unclear", "missing", "vague"],
+    "steps": [
+      "Ask the reporter for: what they were doing, what they expected, what happened, and when.",
+      "Do not guess at a cause. Set the ticket to 'needs info'."
+    ]
+  }
+]
