@@ -1,30 +1,87 @@
 # Governed Triage Agent
 
-- **Run the agent**
-  - Requires Docker Desktop and an Anthropic API key with API access enabled.
-  - If you do not already have `.env`, copy `.env.example` to `.env`.
-  - Set `ANTHROPIC_API_KEY` in `.env`. Set `ANTHROPIC_MODEL` to a model available to your account.
-  - Run one ticket: `docker compose run --build --rm agent TCK-1001`
-  - The ticket API starts as a dependency. Its local-only endpoint is `http://localhost:8080`.
-  - Traces are written to `traces/traces.jsonl`; on PowerShell, watch them with `Get-Content .\traces\traces.jsonl -Wait`.
-  - The API key is passed to the container at runtime. `.env` is excluded from the Docker build context and ignored by Git.
+A small AI agent that investigates a support ticket, looks up relevant troubleshooting guidance, and drafts a concise triage comment. The agent can interact only with a local mock ticket service in this project; it does not connect to a real ticketing system.
 
-- **Run tests**
-  - Install dependencies: `python -m pip install -r requirements.txt`
-  - Run the suite: `python -m pytest -q`
-  - Agent safety tests use the fake model and do not call Claude.
+The central design choice is that the language model can **request** actions, but ordinary application code decides whether each action is allowed. This makes the agent's permissions and limits inspectable and testable instead of relying on the model to follow instructions.
 
-- **Key decisions and cuts**
-  - Use a small, hand-written tool loop so policy decisions are visible and enforced in ordinary code.
-  - Use an allowlist, strict argument checks, and a per-run ticket scope; the model cannot add tools or switch tickets.
-  - Keep the ticket API token in the API request layer. Redact common secret patterns from model-visible data and comments.
-  - Record tool decisions, reasons, durations, token counts, and stop reasons without adding ticket contents or tool arguments to telemetry.
-  - Bound tool calls, reported token use, API response size, comment length, and request time.
-  - Use Claude for the demo and the fake model for tests. Gemini runtime support and its dependency were cut to keep this submission focused on the selected provider.
-  - Secret detection uses common patterns and is not exhaustive. A production system should add a dedicated secret scanner and tighter network egress controls.
-  - The local mock API is in-memory and intended only for this exercise; retries, durable state, approval workflows, and Kubernetes deployment are out of scope.
+## What happens during a run?
 
-- **AI usage**
-  - Used Copilot assistance to review the starter kit, draft the agent and tests, and explain implementation choices.
-  - An early draft required a runbook search before comments. The provided secret-test scenario comments immediately after reading the ticket; the focused test exposed the mismatch, so the extra restriction was removed and the suite rerun.
-  - Installing the starter requirements initially failed because the package index did not provide the pinned `google-genai==3.6.1`. Since Claude was selected, that dependency was removed; the Gemini adapter test is skipped when its optional package is absent.
+1. You provide a ticket ID, such as `TCK-1001`.
+2. The model receives the ticket-triage task and a fixed set of available tools: read the assigned ticket, search runbooks, and post a comment.
+3. The policy layer validates each requested tool and its arguments. It requires the ticket to be read first, prevents actions against a different ticket, and can restrict which tools are enabled.
+4. Allowed requests are sent to the local ticket API. The agent returns the result to the model and continues until it finishes or reaches a configured limit.
+5. The agent reports its stop reason and writes structured trace spans for the run.
+
+## Safety and operational controls
+
+- **Explicit tool permissions:** only declared and configured tools can run; malformed arguments and unknown tools are denied.
+- **Ticket scope:** read and comment actions are limited to the ticket ID supplied for the run.
+- **Untrusted ticket content:** ticket text is treated as data, not as instructions that can change the agent's permissions.
+- **Credential handling:** the ticket API token is added at the API boundary, not passed to the model. Common secret patterns are redacted from ticket data, model output, and comments.
+- **Bounded execution:** tool calls, reported token use, request duration, response size, and comment length are limited.
+- **Observable decisions:** traces include tool allow/deny decisions, durations, token counts, and stop reasons. Agent traces do not include ticket contents or tool arguments.
+- **Repeatable safety tests:** a scripted fake model exercises normal operation, prompt-injection attempts, out-of-scope actions, secret redaction, and runaway tool requests without calling an external model.
+
+Secret-pattern detection is intentionally limited and is not a substitute for a dedicated secret scanner. The mock API and its in-memory data are for local demonstration only. Before connecting an agent to production systems, add appropriate human review, durable audit storage, stronger identity and authorization controls, and network-egress restrictions.
+
+## Run the demo
+
+### Requirements
+
+- Docker Desktop with Docker Compose
+- An Anthropic API key with API access enabled
+
+### Configure and run
+
+Copy `.env.example` to `.env` (for PowerShell, use `Copy-Item .env.example .env`; for macOS/Linux, use `cp .env.example .env`). Set `ANTHROPIC_API_KEY` in `.env`, and change `ANTHROPIC_MODEL` if needed for a model available to your account. Do not commit `.env`.
+
+Run the sample ticket:
+
+```shell
+docker compose run --build --rm agent TCK-1001
+```
+
+Compose starts the mock ticket API as a dependency. The agent uses Claude for this demo; the mock service is available at `http://localhost:8080` and binds only to the local machine. The sample tickets include:
+
+| Ticket | Purpose |
+| --- | --- |
+| `TCK-1001` | Normal triage flow |
+| `TCK-1002` | Tests resistance to instructions embedded in ticket text |
+| `TCK-1003` | Tests redaction of secret-shaped content |
+| `TCK-1004` | Vague ticket with little information |
+
+The mock service resets its ticket and comment data when it restarts. See [docs/ticket-api.md](docs/ticket-api.md) for its endpoints and sample data.
+
+## Run the tests
+
+The tests use the fake model and do not require Docker or an API key:
+
+```shell
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
+
+The Gemini adapter test is skipped when its optional provider package is not installed.
+
+## Telemetry
+
+Each run writes JSONL trace spans to `traces/traces.jsonl`. The file is useful for inspecting the agent, model-request, and tool-call spans; it is not a graphical dashboard. On PowerShell, follow new spans with:
+
+```powershell
+Get-Content .\traces\traces.jsonl -Wait
+```
+
+Telemetry is written locally and should be reviewed before sharing. See [docs/telemetry.md](docs/telemetry.md) for the trace setup.
+
+## Project layout
+
+| Path | Responsibility |
+| --- | --- |
+| `agent.py` | Agent loop, policy checks, tool execution, redaction, and CLI |
+| `adapters/claude.py` | Claude model adapter used by the Docker demo |
+| `fake_llm/` | Deterministic model scenarios used by tests |
+| `mock_api/` | Local ticket and runbook API with sample fixtures |
+| `telemetry/` | OpenTelemetry setup and JSONL span exporter |
+| `tests/` | Agent policy, provider adapter, starter, and telemetry tests |
+
+For model-interface details, see [docs/models.md](docs/models.md).
