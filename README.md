@@ -71,7 +71,6 @@ Each run writes JSONL trace spans to `traces/traces.jsonl`. The file is useful f
 Get-Content .\traces\traces.jsonl -Wait
 ```
 
-Telemetry is written locally and should be reviewed before sharing. See [docs/telemetry.md](docs/telemetry.md) for the trace setup.
 
 ## Project layout
 
@@ -83,5 +82,3 @@ Telemetry is written locally and should be reviewed before sharing. See [docs/te
 | `mock_api/` | Local ticket and runbook API with sample fixtures |
 | `telemetry/` | OpenTelemetry setup and JSONL span exporter |
 | `tests/` | Agent policy, provider adapter, starter, and telemetry tests |
-
-For model-interface details, see [docs/models.md](docs/models.md).
