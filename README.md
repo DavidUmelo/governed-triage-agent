@@ -65,12 +65,13 @@ The Gemini adapter test is skipped when its optional provider package is not ins
 
 ## Telemetry
 
-Each run writes JSONL trace spans to `traces/traces.jsonl`. The file is useful for inspecting the agent, model-request, and tool-call spans; it is not a graphical dashboard. On PowerShell, follow new spans with:
+Each run writes JSONL trace spans to `traces/traces.jsonl`. The file is useful for inspecting the agent, model-request, and tool-call spans; it is not a graphical dashboard. In Git Bash, pretty-print the latest 10 spans in the terminal with:
 
-```powershell
-Get-Content .\traces\traces.jsonl -Wait
+```bash
+tail -n 10 traces/traces.jsonl | python -c 'import json, sys; [print(json.dumps(json.loads(line), indent=2)) for line in sys.stdin if line.strip()]'
 ```
 
+This formats each span for display while leaving the trace file as compact JSONL.
 
 ## Project layout
 
